@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "mods": [
+    {
+      "id": "first-person-extended",
+      "title": "First Person Extended",
+      "version": "1.1.1",
+      "category": "Gameplay",
+      "description": "Adds configurable first-person options and was tested by its author on both supported PC editions.",
+      "pageUrl": "https://www.gta5-mods.com/scripts/gta-v-first-person-extended",
+      "downloadPageUrl": "https://www.gta5-mods.com/scripts/gta-v-first-person-extended/download/203812",
+      "downloadUrl": "https://files.gta5-mods.com/uploads/gta-v-first-person-extended/624b4a-GTAV.FirstPersonExtended-1.1.1.zip",
+      "archiveSha256": "6fed1f76cc85c422691e7e62136bae5800a153eeaa2814f2529e6ba927ef61e9",
+      "supportedBuilds": {
+        "legacy": ["1.0.3889.0"],
+        "enhanced": ["1.0.1158.16"]
+      },
+      "dependencies": ["asi-loader"],
+      "payload": [
+        {
+          "archivePath": "GTAV.FirstPersonExtended.asi",
+          "targetPath": "GTAV.FirstPersonExtended.asi",
+          "sha256": "fb02f3947c69130bbc55f678a6216114b06111b56a8baf832cc770b353c89779"
+        },
+        {
+          "archivePath": "GTAV.FirstPersonExtended.ini",
+          "targetPath": "GTAV.FirstPersonExtended.ini",
+          "sha256": "240188a1e1d8e6068cc7d99ac0d49f0de1dcb563f9a59f5c704277ad3f5a1ca9"
+        }
+      ],
+      "instructions": [
+        "Requires one ASI loader.",
+        "In Story Mode, adjust the first-person field of view under Settings > Camera."
+      ]
+    },
+    {
+      "id": "simple-camera",
+      "title": "Simple Camera",
+      "version": "3.3",
+      "category": "Photography",
+      "description": "Adds a free camera and cinematic controls for screenshots and video in Story Mode.",
+      "pageUrl": "https://www.gta5-mods.com/scripts/simple-camera",
+      "downloadPageUrl": "https://www.gta5-mods.com/scripts/simple-camera/download/199307",
+      "downloadUrl": "https://files.gta5-mods.com/uploads/simple-camera/564bcd-SimpleCamera.zip",
+      "archiveSha256": "00760e1943bf3ec5146e863ee9a6ba7ef7673a8b3b80b9cb1fac4a60f8b5b35c",
+      "supportedBuilds": {
+        "legacy": ["1.0.3889.0"],
+        "enhanced": ["1.0.1158.16"]
+      },
+      "dependencies": ["asi-loader", "script-hook-v"],
+      "payload": [
+        {
+          "archivePath": "SimpleCamera.asi",
+          "targetPath": "SimpleCamera.asi",
+          "sha256": "fba5131eef1861ecfebf342b435e8e26ffb2e2b479d78a6b88c054c41087d597"
+        },
+        {
+          "archivePath": "SimpleCamera.ini",
+          "targetPath": "SimpleCamera.ini",
+          "sha256": "c540d65e044a9839f7be812866e45ee80c2dde618a1a299a3a5a6491286688ed"
+        }
+      ],
+      "instructions": [
+        "Requires an ASI loader and Script Hook V.",
+        "Press F5 in Story Mode to open the camera menu."
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "asi-loader",
+      "title": "Ultimate ASI Loader",
+      "sourceUrl": "https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/download/v10.1.2/Ultimate-ASI-Loader-NoPDB_x64.zip",
+      "sourceOrigins": [
+        "https://github.com",
+        "https://release-assets.githubusercontent.com"
+      ],
+      "archiveSha256": "b0ba9ddb919ea41f206c3acfbb016264bfecbb4a1683a8c3529ce02eec330c9f",
+      "archivePath": "dinput8.dll",
+      "payloadSha256": "f85af01776718fada6c3fb555b47d85239c3e81e0221f4af479983e5afa85776",
+      "editionTargets": {
+        "legacy": {
+          "targetPath": "dinput8.dll",
+          "acceptedHashes": [
+            "f85af01776718fada6c3fb555b47d85239c3e81e0221f4af479983e5afa85776",
+            "9fd9e02353b7d39fe07b9667f7ea2697229a7f2d0e7d389eb79eb212b1bb181d"
+          ]
+        },
+        "enhanced": {
+          "targetPath": "xinput1_4.dll",
+          "acceptedHashes": [
+            "f85af01776718fada6c3fb555b47d85239c3e81e0221f4af479983e5afa85776",
+            "a1a8bde409ed75d94a0439c37cf881bc354b13c2f8cd32e4bef3b10f308f1392"
+          ]
+        }
+      }
+    },
+    {
+      "id": "script-hook-v",
+      "title": "Script Hook V",
+      "sourceUrl": "https://www.dev-c.com/files/ScriptHookV_3889.0_1158.13.zip",
+      "sourceReferrer": "https://www.dev-c.com/gtav/scripthookv/",
+      "sourceOrigins": ["https://www.dev-c.com"],
+      "archiveSha256": "b64c97c3353906f14621e7e9511e4aec2a7d436ecc21ed124d3816585e2e6188",
+      "archivePath": "bin/ScriptHookV.dll",
+      "payloadSha256": "126be57ca9dca00e471f9de611766009c900aad88f89ae6c2926ec62e5aaeb4f",
+      "editionTargets": {
+        "legacy": {
+          "targetPath": "ScriptHookV.dll",
+          "acceptedHashes": ["126be57ca9dca00e471f9de611766009c900aad88f89ae6c2926ec62e5aaeb4f"]
+        },
+        "enhanced": {
+          "targetPath": "ScriptHookV.dll",
+          "acceptedHashes": ["126be57ca9dca00e471f9de611766009c900aad88f89ae6c2926ec62e5aaeb4f"]
+        }
+      }
+    }
+  ]
+}

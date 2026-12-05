@@ -1,0 +1,17 @@
+{
+  "name": "gtav-mod-manager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A verified GTA V Legacy and Enhanced mod manager",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1"
+  },
+  "dependencies": {
+    "yauzl": "^3.4.0"
+  }
+}

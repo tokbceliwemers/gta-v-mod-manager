@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GTA V Mod Manager</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="renderer.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="brand-copy"><strong>GTA V</strong><span>Mod Manager</span></span>
+      </div>
+
+      <nav class="main-nav" aria-label="Workspace">
+        <button class="nav-button" id="nav-discover" type="button" aria-current="page">Discover</button>
+        <button class="nav-button" id="nav-installed" type="button">Installed <span id="nav-count" class="nav-count">0</span></button>
+      </nav>
+
+      <div class="header-actions">
+        <button class="button button-quiet" id="open-download-folder" type="button"><span aria-hidden="true">↓</span> Saved downloads</button>
+        <button class="button button-accent" id="play-story" type="button" disabled><span class="play-icon" aria-hidden="true"></span> Play Story Mode</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="workspace-view discover-view" id="discover-view" aria-labelledby="discover-heading">
+        <div class="view-heading">
+          <h1 id="discover-heading">Discover mods</h1>
+          <span class="site-source"><span aria-hidden="true"></span> GTA5-Mods.com</span>
+        </div>
+
+        <form class="search-form" id="search-form" role="search">
+          <span class="search-icon" aria-hidden="true"></span>
+          <input id="site-search" type="search" autocomplete="off" aria-label="Search GTA5-Mods.com" placeholder="Search cars, maps, scripts, and more">
+          <button class="button button-accent" type="submit">Search</button>
+        </form>
+
+        <section class="site-shell" aria-label="Official GTA5-Mods website">
+          <div class="site-toolbar">
+            <button class="toolbar-button" id="back-site" type="button" aria-label="Go back" title="Go back" disabled>←</button>
+            <button class="toolbar-button" id="refresh-site" type="button" aria-label="Reload GTA5-Mods" title="Reload GTA5-Mods">↻</button>
+            <span class="site-address" id="site-address">https://www.gta5-mods.com</span>
+            <span class="page-indicator" id="page-state" data-state="loading">Connecting</span>
+          </div>
+          <div class="site-frame" id="site-frame">
+            <div class="site-placeholder" id="site-placeholder">
+              <span class="loader-ring" id="site-spinner" aria-hidden="true"></span>
+              <p id="site-message">Connecting to GTA5-Mods…</p>
+              <button class="button button-secondary" id="retry-site" type="button" hidden>Try again</button>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <section class="workspace-view library-view" id="library-view" aria-labelledby="library-heading" hidden>
+        <div class="view-heading">
+          <h1 id="library-heading" tabindex="-1">Installed mods</h1>
+          <button class="button button-secondary" id="undo-install" type="button" disabled>Undo last install</button>
+        </div>
+        <div class="library-list" id="install-list"></div>
+        <div class="empty-library" id="empty-library">
+          <span class="empty-icon" aria-hidden="true">▤</span>
+          <h2>No managed mods yet</h2>
+          <p>Install a supported release to see it here.</p>
+          <button class="button button-accent" id="discover-from-library" type="button">Discover mods</button>
+        </div>
+      </section>
+
+      <aside class="inspector" aria-label="Game and install details">
+        <section class="panel game-panel" aria-labelledby="game-heading">
+          <div class="panel-heading">
+            <h2 id="game-heading">Game setup</h2>
+            <span class="game-indicator" id="game-pill" data-state="loading">Checking</span>
+          </div>
+          <div class="path-field">
+            <span>Game folder</span>
+            <code id="game-path">C:\Program Files\Rockstar Games\Grand Theft Auto V Enhanced</code>
+          </div>
+          <dl class="game-details">
+            <div><dt>Edition</dt><dd id="game-edition">—</dd></div>
+            <div><dt>Build</dt><dd id="game-build">—</dd></div>
+          </dl>
+          <div class="game-actions">
+            <button class="button button-secondary" id="choose-folder" type="button">Choose folder</button>
+            <select id="edition-select" aria-label="Game edition" hidden></select>
+          </div>
+          <button class="text-button" id="support-link" type="button">Story Mode setup <span aria-hidden="true">↗</span></button>
+        </section>
+
+        <section class="panel catalog-panel" aria-labelledby="catalog-heading">
+          <div class="panel-heading"><h2 id="catalog-heading">Automatic installs</h2></div>
+          <div class="catalog-list" id="catalog-list"></div>
+          <div class="release-details" id="release-details" hidden>
+            <p id="release-description"></p>
+            <p class="release-fit" id="release-fit"></p>
+            <p id="dependency-state"></p>
+            <p id="release-instructions"></p>
+          </div>
+        </section>
+
+        <section class="panel pending-panel" id="pending-panel" aria-labelledby="pending-heading" hidden>
+          <h2 id="pending-heading">Saved download</h2>
+          <p id="pending-name"></p>
+          <button class="button button-accent" id="retry-install" type="button" disabled>Retry install</button>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="statusbar" role="status">
+      <span class="status-led" id="status-led" data-state="quiet" aria-hidden="true"></span>
+      <span id="status-text">Starting…</span>
+    </footer>
+  </div>
+</body>
+</html>
