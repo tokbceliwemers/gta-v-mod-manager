@@ -1,17 +1,24 @@
 {
   "name": "gtav-mod-manager",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "A verified GTA V Legacy and Enhanced mod manager",
   "main": "main.js",
   "scripts": {
+    "build:ui": "esbuild ui/discover-effects.jsx --bundle --minify --jsx=automatic --target=chrome125 --outfile=ui-build/discover-effects.js",
+    "prestart": "npm run build:ui",
     "start": "electron .",
     "test": "node --test"
   },
   "devDependencies": {
-    "electron": "^45.6.1"
+    "electron": "^45.6.1",
+    "esbuild": "0.28.2",
+    "motion": "15.0.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "dependencies": {
+    "cheerio": "1.2.0",
     "yauzl": "^3.4.0"
   }
 }
