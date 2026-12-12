@@ -11,77 +11,96 @@
 </head>
 <body>
   <div class="app-shell">
-    <header class="app-header">
+    <aside class="sidebar">
       <div class="brand">
         <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></span>
         <span class="brand-copy"><strong>GTA V</strong><span>Mod Manager</span></span>
       </div>
-
-      <nav class="main-nav" aria-label="Workspace">
-        <button class="nav-button" id="nav-discover" type="button" aria-current="page">Discover</button>
-        <button class="nav-button" id="nav-install" type="button">Install</button>
-        <button class="nav-button" id="nav-installed" type="button">Installed</button>
-        <button class="nav-button" id="nav-downloads" type="button">Downloads</button>
-      </nav>
-
-      <div class="header-actions">
-        <button class="button button-quiet" id="open-download-folder" type="button"><span aria-hidden="true">↓</span> Saved downloads</button>
-        <button class="button button-accent" id="play-story" type="button" disabled><span class="play-icon" aria-hidden="true"></span> Play Story Mode</button>
+      <div class="sidebar-scroll">
+        <nav class="main-nav" aria-label="Workspace">
+          <button class="nav-button" id="nav-discover" type="button" aria-current="page"><i data-lucide="compass"></i>Discover</button>
+          <button class="nav-button" id="nav-installed" type="button"><i data-lucide="layers"></i>Installed</button>
+          <button class="nav-button" id="nav-downloads" type="button"><i data-lucide="download"></i>Downloads<span id="queue-count" hidden></span></button>
+          <button class="nav-button" id="nav-install" type="button"><i data-lucide="package-plus"></i>Install archive</button>
+          <button class="nav-button" id="open-reviewed" type="button" aria-haspopup="dialog"><i data-lucide="shield-check"></i>Reviewed releases</button>
+        </nav>
+        <nav class="category-list" id="mod-categories" aria-label="Mod categories">
+          <h2>Categories</h2>
+          <button class="category-button" data-category="all" type="button" aria-pressed="true"><i data-lucide="grid-2x2"></i>All mods</button>
+          <button class="category-button" data-category="tools" type="button" aria-pressed="false"><i data-lucide="wrench"></i>Tools</button>
+          <button class="category-button" data-category="vehicles" type="button" aria-pressed="false"><i data-lucide="car-front"></i>Vehicles</button>
+          <button class="category-button" data-category="paintjobs" type="button" aria-pressed="false"><i data-lucide="paintbrush"></i>Paint Jobs</button>
+          <button class="category-button" data-category="weapons" type="button" aria-pressed="false"><i data-lucide="crosshair"></i>Weapons</button>
+          <button class="category-button" data-category="scripts" type="button" aria-pressed="false"><i data-lucide="code-xml"></i>Scripts</button>
+          <button class="category-button" data-category="player" type="button" aria-pressed="false"><i data-lucide="user-round"></i>Player</button>
+          <button class="category-button" data-category="maps" type="button" aria-pressed="false"><i data-lucide="map"></i>Maps</button>
+          <button class="category-button" data-category="misc" type="button" aria-pressed="false"><i data-lucide="shapes"></i>Misc</button>
+        </nav>
       </div>
-    </header>
+      <div class="game-dock">
+        <button id="download-panel" type="button" aria-label="Open active downloads" hidden>
+          <span class="download-meta">
+            <span id="download-stage" role="status"></span>
+            <span id="download-percent"></span>
+          </span>
+          <span id="download-title"></span>
+          <progress id="download-bar" max="100" aria-label="File download progress"></progress>
+          <span id="download-size"></span>
+        </button>
+        <button id="open-setup" type="button" title="Game setup" aria-haspopup="dialog">
+          <span class="game-led" aria-hidden="true"></span>
+          <span><strong id="dock-edition">Game setup</strong><span id="dock-build">Checking…</span></span>
+          <i data-lucide="settings"></i>
+        </button>
+        <button class="button button-accent" id="play-story" type="button" disabled><i data-lucide="play"></i>Play Story Mode</button>
+      </div>
+    </aside>
 
     <main class="workspace">
       <section class="workspace-view discover-view" id="discover-view" aria-labelledby="discover-heading">
         <div class="discover-hero">
           <div id="discover-effects" aria-hidden="true"></div>
           <div class="discover-content">
-            <div class="view-heading">
-              <h1 id="discover-heading">Discover mods</h1>
-              <span class="catalog-source">GTA5-Mods catalog</span>
-            </div>
+            <h1 id="discover-heading">Discover mods</h1>
             <form class="search-form" id="search-form" role="search">
-              <span class="search-icon" aria-hidden="true"></span>
+              <i data-lucide="search"></i>
               <input id="mod-search" type="search" autocomplete="off" maxlength="120"
-                aria-label="Search mods" aria-keyshortcuts="Control+K" placeholder="Search cars, maps, scripts, and more">
-              <button class="icon-button clear-search" id="clear-search" type="button" aria-label="Clear search" title="Clear search" hidden>×</button>
+                aria-label="Search mods" aria-keyshortcuts="Control+K" placeholder="Search cars, scripts, maps…">
+              <button class="icon-button clear-search" id="clear-search" type="button" aria-label="Clear search" title="Clear search" hidden><i data-lucide="x"></i></button>
               <kbd class="search-shortcut" id="search-shortcut" aria-hidden="true">Ctrl K</kbd>
               <button class="button button-accent" type="submit">Search</button>
             </form>
           </div>
         </div>
 
-        <nav class="category-list" id="mod-categories" aria-label="Mod categories">
-          <button class="category-button" data-category="all" type="button" aria-pressed="true">All</button>
-          <button class="category-button" data-category="tools" type="button" aria-pressed="false">Tools</button>
-          <button class="category-button" data-category="vehicles" type="button" aria-pressed="false">Vehicles</button>
-          <button class="category-button" data-category="paintjobs" type="button" aria-pressed="false">Paint Jobs</button>
-          <button class="category-button" data-category="weapons" type="button" aria-pressed="false">Weapons</button>
-          <button class="category-button" data-category="scripts" type="button" aria-pressed="false">Scripts</button>
-          <button class="category-button" data-category="player" type="button" aria-pressed="false">Player</button>
-          <button class="category-button" data-category="maps" type="button" aria-pressed="false">Maps</button>
-          <button class="category-button" data-category="misc" type="button" aria-pressed="false">Misc</button>
-        </nav>
-
         <div class="results-toolbar">
           <h2 id="results-heading" tabindex="-1">All mods</h2>
           <div class="result-controls">
-            <label class="sort-control" for="mod-edition">GTA V edition
-              <select id="mod-edition">
+            <button class="text-button reset-filters" id="reset-filters" type="button" hidden><i data-lucide="x"></i>Clear filters</button>
+            <label class="sort-control" title="GTA V edition">
+              <i data-lucide="sliders-horizontal"></i>
+              <select id="mod-edition" aria-label="GTA V edition">
                 <option value="all">Any edition</option>
                 <option value="enhanced">Enhanced</option>
                 <option value="legacy">Legacy</option>
                 <option value="both">Enhanced + Legacy</option>
                 <option value="unlisted">Edition unlisted</option>
               </select>
+              <i data-lucide="chevron-down"></i>
             </label>
-            <label class="sort-control" for="mod-sort">Sort by
-              <select id="mod-sort">
+            <label class="sort-control" title="Sort by">
+              <i data-lucide="arrow-down-up"></i>
+              <select id="mod-sort" aria-label="Sort by">
                 <option value="latest-uploads">Latest uploads</option>
                 <option value="most-downloaded">Most downloaded</option>
                 <option value="most-liked">Most liked</option>
               </select>
+              <i data-lucide="chevron-down"></i>
             </label>
-            <button class="text-button reset-filters" id="reset-filters" type="button" hidden>Clear filters</button>
+            <div class="view-switch" role="group" aria-label="Results layout">
+              <button id="grid-mode" type="button" aria-label="Grid view" title="Grid view" aria-pressed="true"><i data-lucide="grid-2x2"></i></button>
+              <button id="list-mode" type="button" aria-label="List view" title="List view" aria-pressed="false"><i data-lucide="list"></i></button>
+            </div>
           </div>
         </div>
 
@@ -90,6 +109,7 @@
             <span class="loader-ring" id="catalog-spinner" aria-hidden="true"></span>
             <p id="catalog-message" role="status">Loading mods…</p>
             <button class="button button-secondary" id="retry-catalog" type="button" hidden>Try again</button>
+            <button class="button button-secondary" id="any-edition" type="button" hidden>Show all editions</button>
           </div>
           <div class="catalog-skeleton" id="catalog-skeleton" aria-hidden="true">
             <div class="skeleton-card"></div>
@@ -99,23 +119,23 @@
           </div>
           <ul class="mod-grid" id="mod-grid" aria-busy="true"></ul>
           <nav class="catalog-pagination" id="catalog-pagination" aria-label="Result pages" hidden>
-            <button class="button button-secondary" id="previous-page" type="button">Previous</button>
+            <button class="button button-secondary" id="previous-page" type="button"><i data-lucide="chevron-left"></i>Previous</button>
             <span id="page-number"></span>
-            <button class="button button-secondary" id="next-page" type="button">Next</button>
+            <button class="button button-secondary" id="next-page" type="button">Next<i data-lucide="chevron-right"></i></button>
           </nav>
         </section>
       </section>
 
       <section class="workspace-view moddrop-view" id="moddrop-view" aria-labelledby="moddrop-heading" hidden>
-        <div class="view-heading"><h1 id="moddrop-heading" tabindex="-1">Install with ModDrop V</h1></div>
+        <div class="view-heading"><h1 id="moddrop-heading" tabindex="-1">Install archive</h1></div>
         <section class="panel moddrop-card" aria-label="ModDrop V package selection">
           <div class="moddrop-row">
-            <div><h2>Installer</h2><p id="moddrop-executable">Choose the mdvctl.exe file inside ModDrop V.</p></div>
+            <div><h2>ModDrop V installer</h2><p id="moddrop-executable">Choose the mdvctl.exe file inside ModDrop V.</p></div>
             <button class="button button-secondary" id="moddrop-choose-executable" type="button">Choose ModDrop V</button>
           </div>
           <div class="moddrop-row">
             <div><h2>Mod archive</h2><p id="moddrop-archive">Choose a ZIP, RAR, 7Z, or OIV package.</p></div>
-            <button class="button button-secondary" id="moddrop-choose-archive" type="button">Choose archive</button>
+            <button class="button button-secondary" id="moddrop-choose-archive" type="button"><i data-lucide="file-archive"></i>Choose archive</button>
           </div>
           <div class="moddrop-actions">
             <label for="moddrop-kind">Install type</label>
@@ -133,7 +153,7 @@
               <option value="anim">Animation</option>
               <option value="replace">File replacement</option>
             </select>
-            <button class="button button-accent" id="moddrop-preview" type="button" disabled>Preview install</button>
+            <button class="button button-accent" id="moddrop-preview" type="button" disabled>Preview install<i data-lucide="chevron-right"></i></button>
           </div>
         </section>
 
@@ -154,7 +174,7 @@
       <section class="workspace-view library-view" id="library-view" aria-labelledby="library-heading" hidden>
         <div class="view-heading">
           <h1 id="library-heading" tabindex="-1">Installed mods</h1>
-          <button class="button button-secondary" id="refresh-library" type="button">Refresh library</button>
+          <button class="button button-secondary" id="refresh-library" type="button"><i data-lucide="refresh-cw"></i>Refresh library</button>
         </div>
         <section class="panel moddrop-card" aria-labelledby="library-folder-label">
           <div class="library-controls">
@@ -162,21 +182,18 @@
               <label id="library-folder-label" for="library-folder">GTA V installation</label>
               <select id="library-folder" disabled></select>
             </div>
-            <button class="button button-secondary" id="add-library-folder" type="button">Choose folder</button>
+            <button class="button button-secondary" id="add-library-folder" type="button"><i data-lucide="folder-open"></i>Choose folder</button>
             <button class="button button-warning" id="clean-game-folder" type="button" disabled>Clean game folder…</button>
           </div>
           <p class="moddrop-note" id="library-status" role="status"></p>
           <div class="library-links">
             <button class="text-button" id="restore-cleanup" type="button" hidden>Restore last cleanup</button>
             <button class="text-button" id="open-cleanup-backup" type="button" hidden>Open last cleanup backup</button>
-            <button class="text-button" id="open-verify-help" type="button">Verify original game files <span aria-hidden="true">↗</span></button>
+            <button class="text-button" id="open-verify-help" type="button">Verify original game files<i data-lucide="external-link"></i></button>
           </div>
         </section>
-        <section class="panel moddrop-card" aria-labelledby="profiles-heading">
-          <div class="moddrop-row">
-            <h2 id="profiles-heading">Mod profiles</h2>
-            <button class="button button-secondary" type="button" id="disable-managed" disabled>Disable tracked mods</button>
-          </div>
+        <details class="panel profiles">
+          <summary><span id="profiles-heading">Mod profiles</span><i data-lucide="chevron-down"></i></summary>
           <div class="profile-actions">
             <label for="profile-select">Saved profile</label>
             <select id="profile-select" disabled></select>
@@ -188,14 +205,17 @@
             <button class="button button-secondary" type="submit" id="save-profile" disabled>Save current setup</button>
           </form>
           <div class="profile-actions">
-            <button class="button button-secondary" type="button" id="check-conflicts" disabled>Check file conflicts</button>
+            <button class="button button-secondary" type="button" id="disable-managed" disabled>Disable tracked mods</button>
           </div>
-          <pre class="moddrop-output" id="conflict-report" tabindex="0" aria-label="File conflicts and priority" hidden></pre>
-        </section>
-        <form class="library-search search-form" id="library-search-form" role="search" aria-label="Filter installed mods" hidden>
-          <span class="search-icon" aria-hidden="true"></span>
-          <input id="library-search" type="search" autocomplete="off" aria-label="Filter installed mods" placeholder="Filter installed mods">
-        </form>
+        </details>
+        <div class="library-tools">
+          <form class="library-search search-form" id="library-search-form" role="search" aria-label="Filter installed mods" hidden>
+            <i data-lucide="search"></i>
+            <input id="library-search" type="search" autocomplete="off" aria-label="Filter installed mods" placeholder="Filter installed mods">
+          </form>
+          <button class="button button-secondary" type="button" id="check-conflicts" aria-controls="conflict-report" disabled>Check file conflicts</button>
+        </div>
+        <pre class="moddrop-output" id="conflict-report" tabindex="0" aria-label="File conflicts and priority" hidden></pre>
         <p class="panel library-no-match" id="library-no-match" role="status" hidden>No installed mods match your filter.</p>
         <section id="managed-library" hidden>
           <div class="library-heading">
@@ -213,7 +233,7 @@
           <div class="library-list" id="detected-mods"></div>
         </section>
         <div class="empty-library" id="empty-library" hidden>
-          <span class="empty-icon" aria-hidden="true">▤</span>
+          <i data-lucide="box"></i>
           <h2>No mods detected</h2>
           <button class="button button-accent" id="discover-from-library" type="button">Discover mods</button>
         </div>
@@ -233,115 +253,125 @@
       <section class="workspace-view library-view" id="downloads-view" aria-labelledby="downloads-heading" hidden>
         <div class="view-heading">
           <h1 id="downloads-heading" tabindex="-1">Downloads</h1>
+          <button class="button button-secondary" id="open-download-folder" type="button"><i data-lucide="folder-open"></i>Saved downloads</button>
         </div>
-        <div class="library-list" id="download-list"></div>
-        <div class="empty-library" id="empty-downloads">
-          <h2>No downloads yet</h2>
-          <button class="button button-accent" id="discover-from-downloads" type="button">Discover mods</button>
-        </div>
-      </section>
-
-      <aside class="inspector" aria-label="Game and install details">
-        <section class="panel download-panel" id="download-panel" aria-labelledby="download-heading" hidden>
-          <div class="panel-heading">
-            <h2 id="download-heading">Download</h2>
-            <span class="download-percent" id="download-percent"></span>
-          </div>
-          <p class="download-title" id="download-title"></p>
-          <progress id="download-bar" max="100" aria-label="File download progress"></progress>
-          <div class="download-meta">
-            <span id="download-stage" role="status"></span>
-            <span id="download-size"></span>
-          </div>
-          <p class="download-message" id="download-message"></p>
-        </section>
-        <section class="panel game-panel" aria-labelledby="game-heading">
-          <div class="panel-heading">
-            <h2 id="game-heading">Game setup</h2>
-            <span class="game-indicator" id="game-pill" data-state="loading">Checking</span>
-          </div>
-          <div class="path-field">
-            <span>Game folder</span>
-            <code id="game-path">C:\Program Files\Rockstar Games\Grand Theft Auto V Enhanced</code>
-          </div>
-          <dl class="game-details">
-            <div><dt>Edition</dt><dd id="game-edition">—</dd></div>
-            <div><dt>Build</dt><dd id="game-build">—</dd></div>
-          </dl>
-          <p class="game-health-warning" id="game-health-warning" role="status" hidden></p>
-          <div class="game-actions">
-            <button class="button button-secondary" id="choose-folder" type="button">Choose folder</button>
-            <button class="button button-secondary" id="check-game-health" type="button" disabled>Check setup</button>
-            <select id="edition-select" aria-label="Game edition" hidden></select>
-          </div>
-          <details id="game-health-report" hidden>
-            <summary>Game check results</summary>
-            <pre class="moddrop-output" id="game-health-output" tabindex="0"></pre>
-          </details>
-          <button class="text-button" id="support-link" type="button">Story Mode setup <span aria-hidden="true">↗</span></button>
-        </section>
-
-        <section class="panel catalog-panel" aria-labelledby="catalog-heading">
-          <div class="panel-heading"><h2 id="catalog-heading">Reviewed releases</h2></div>
-          <div class="catalog-list" id="catalog-list"></div>
-          <div class="release-details" id="release-details" hidden>
-            <p id="release-description"></p>
-            <p class="release-fit" id="release-fit"></p>
-            <p id="dependency-state"></p>
-            <p id="release-instructions"></p>
-          </div>
-        </section>
-
         <section class="panel pending-panel" id="pending-panel" aria-labelledby="pending-heading" hidden>
           <h2 id="pending-heading">Saved download</h2>
           <p id="pending-name"></p>
           <button class="button button-accent" id="retry-install" type="button" disabled>Retry install</button>
         </section>
-      </aside>
+        <div class="library-list" id="download-list"></div>
+        <div class="empty-library" id="empty-downloads">
+          <i data-lucide="download"></i>
+          <h2>No downloads yet</h2>
+          <button class="button button-accent" id="discover-from-downloads" type="button">Discover mods</button>
+        </div>
+      </section>
+
     </main>
 
-    <footer class="statusbar" role="status">
-      <span class="status-led" id="status-led" data-state="quiet" aria-hidden="true"></span>
-      <span id="status-text">Starting…</span>
+    <footer class="statusbar" id="app-status" role="status" hidden>
+      <span class="status-led" id="status-led" aria-hidden="true"></span>
+      <span id="status-text"></span>
+      <button type="button" class="icon-button" id="dismiss-status" aria-label="Dismiss message"><i data-lucide="x"></i></button>
     </footer>
   </div>
 
+  <template id="row-icons">
+    <i data-lucide="check"></i>
+    <i data-lucide="box"></i>
+    <i data-lucide="file-archive"></i>
+  </template>
+
+  <dialog id="setup-dialog" aria-labelledby="game-heading">
+    <div class="dialog-header">
+      <h2 id="game-heading">Game setup</h2>
+      <span class="game-indicator" id="game-pill" data-state="loading">Checking</span>
+      <button class="icon-button close-dialog" type="button" aria-label="Close game setup" autofocus><i data-lucide="x"></i></button>
+    </div>
+    <section class="game-panel">
+      <div class="path-field">
+        <span>Game folder</span>
+        <code id="game-path">C:\Program Files\Rockstar Games\Grand Theft Auto V Enhanced</code>
+      </div>
+      <dl class="game-details">
+        <div><dt>Edition</dt><dd id="game-edition">—</dd></div>
+        <div><dt>Build</dt><dd id="game-build">—</dd></div>
+      </dl>
+      <p class="game-health-warning" id="game-health-warning" role="status" hidden></p>
+      <div class="game-actions">
+        <button class="button button-secondary" id="choose-folder" type="button">Choose folder</button>
+        <button class="button button-secondary" id="check-game-health" type="button" disabled>Check setup</button>
+        <select id="edition-select" aria-label="Game edition" hidden></select>
+      </div>
+      <details id="game-health-report" hidden>
+        <summary>Game check results</summary>
+        <pre class="moddrop-output" id="game-health-output" tabindex="0"></pre>
+      </details>
+      <button class="text-button" id="support-link" type="button">Story Mode setup<i data-lucide="external-link"></i></button>
+      <p id="setup-status" role="status"></p>
+    </section>
+  </dialog>
+
+  <dialog id="reviewed-dialog" aria-labelledby="catalog-heading">
+    <div class="dialog-header">
+      <h2 id="catalog-heading">Reviewed releases</h2>
+      <button class="icon-button close-dialog" type="button" aria-label="Close reviewed releases" autofocus><i data-lucide="x"></i></button>
+    </div>
+    <section class="catalog-panel">
+      <div class="catalog-list" id="catalog-list"></div>
+      <div class="release-details" id="release-details" hidden>
+        <p id="release-description"></p>
+        <p class="release-fit" id="release-fit"></p>
+        <p id="dependency-state"></p>
+        <p id="release-instructions"></p>
+      </div>
+    </section>
+  </dialog>
+
   <dialog class="mod-dialog" id="mod-dialog" aria-labelledby="mod-title">
-    <div class="mod-dialog-header">
+    <div class="dialog-header">
       <div>
         <p class="mod-dialog-meta" id="mod-meta"></p>
         <h2 id="mod-title">Mod details</h2>
       </div>
-      <button class="icon-button" id="close-mod" type="button" aria-label="Close mod details" autofocus>×</button>
+      <button class="icon-button close-dialog" id="close-mod" type="button" aria-label="Close mod details" autofocus><i data-lucide="x"></i></button>
     </div>
-    <div class="mod-dialog-content">
-      <img id="mod-image" alt="" referrerpolicy="no-referrer" hidden>
-      <p id="mod-detail-status" role="status"></p>
-      <div class="mod-compatibility" id="mod-compatibility" hidden>
-        <h3 id="mod-compatibility-title"></h3>
-        <p id="mod-listed-builds" hidden></p>
+    <div class="mod-body">
+      <div class="mod-dialog-content">
+        <img id="mod-image" alt="" referrerpolicy="no-referrer" hidden>
+        <p id="mod-detail-status" role="status"></p>
+        <button type="button" class="button button-secondary" id="retry-details" hidden><i data-lucide="refresh-cw"></i>Try again</button>
+        <div class="mod-compatibility" id="mod-compatibility" hidden>
+          <h3 id="mod-compatibility-title"></h3>
+          <p id="mod-listed-builds" hidden></p>
+        </div>
+        <p id="mod-description" hidden></p>
       </div>
-      <section class="mod-compatibility" id="install-guide" aria-labelledby="install-guide-heading" hidden>
-        <h3 id="install-guide-heading">Install for your game</h3>
-        <p id="install-guide-target"></p>
-        <p id="install-guide-fit"></p>
-        <ul class="guide-files" id="install-guide-files" hidden></ul>
-        <details id="install-guide-plan" hidden>
-          <summary>ModDrop V file plan</summary>
-          <pre class="moddrop-output" id="install-guide-output" tabindex="0"></pre>
-        </details>
-      </section>
-      <p id="mod-description" hidden></p>
-    </div>
-    <div class="mod-dialog-footer" id="mod-download-options" hidden>
-      <div class="release-picker">
-        <label for="mod-version">Mod version</label>
-        <select id="mod-version"></select>
-        <button class="button button-accent" id="download-mod" type="button" disabled>Download for review</button>
+      <div id="mod-download-options" hidden>
+        <div class="release-info">
+          <label for="mod-version">Mod version</label>
+          <select id="mod-version"></select>
+          <p class="mod-reviewed-builds" id="mod-reviewed-builds" hidden></p>
+          <section id="install-guide" aria-labelledby="install-guide-heading" hidden>
+            <h3 id="install-guide-heading">Install for your game</h3>
+            <p id="install-guide-target"></p>
+            <p id="install-guide-fit"></p>
+            <ul class="guide-files" id="install-guide-files" hidden></ul>
+            <details id="install-guide-plan" hidden>
+              <summary>ModDrop V file plan</summary>
+              <pre class="moddrop-output" id="install-guide-output" tabindex="0"></pre>
+            </details>
+          </section>
+        </div>
+        <div class="mod-dialog-footer">
+          <progress id="guide-progress" max="100" aria-label="Selected release download progress" hidden></progress>
+          <p id="install-guide-status" role="status"></p>
+          <button class="button button-accent" id="download-mod" type="button" disabled>Download for review</button>
+          <button class="button button-accent" id="view-library" type="button" hidden><i data-lucide="check"></i>View installed mods</button>
+          <p id="mod-download-note">Downloading and installing means you agree to the GTA5-Mods Terms of Use.</p>
+        </div>
       </div>
-      <p class="mod-reviewed-builds" id="mod-reviewed-builds" hidden></p>
-      <p class="mod-reviewed-builds" id="install-guide-status" role="status"></p>
-      <p id="mod-download-note">Downloading and installing means you agree to the GTA5-Mods Terms of Use.</p>
     </div>
   </dialog>
 </body>

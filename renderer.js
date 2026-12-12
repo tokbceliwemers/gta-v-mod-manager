@@ -28,6 +28,8 @@ let conflictRequest = 0;
 let scanRequest = 0;
 let scanError = '';
 let cleanupPending = false;
+let statusTimer;
+let currentProgress = null;
 
 function editionName(edition) {
   return edition === 'enhanced' ? 'Enhanced' : 'Legacy';
@@ -50,8 +52,19 @@ function showBuilds(selector, label, builds) {
 }
 
 function renderStatus(status) {
-  $('#status-text').textContent = status?.text || 'Ready';
-  $('#status-led').dataset.state = status?.kind || 'quiet';
+  const message = status?.text || 'Ready';
+  const kind = status?.kind || 'quiet';
+  const bar = $('#app-status');
+  if ($('#status-text').textContent === message && $('#status-led').dataset.state === kind) return;
+  clearTimeout(statusTimer);
+  $('#status-text').textContent = message;
+  $('#status-led').dataset.state = kind;
+  const setup = $('#setup-dialog').open;
+  $('#setup-status').textContent = setup && message !== 'Ready' ? message : '';
+  bar.hidden = setup || message === 'Ready';
+  if (kind !== 'busy' && kind !== 'error') {
+    statusTimer = setTimeout(() => { bar.hidden = true; }, 5500);
+  }
 }
 
 function errorMessage(error) {
@@ -108,18 +121,18 @@ function modCard(mod, index) {
   image.referrerPolicy = 'no-referrer';
   image.addEventListener('error', () => { image.hidden = true; });
   setImage(image, mod.image);
-  preview.append(image);
+  preview.append(image, node('span', 'mod-card-category', mod.category));
 
   const copy = node('span', 'mod-card-copy');
-  const metadata = node('span', 'mod-card-tags');
+  const title = node('span', 'mod-card-title', mod.title);
+  title.title = mod.title;
   const edition = node('span', 'mod-edition-tag', editionLabel(mod.editions));
   edition.dataset.listed = String(Boolean(mod.editions?.length));
-  metadata.append(node('span', 'mod-card-category', mod.category), edition);
-  copy.append(
-    metadata,
-    node('span', 'mod-card-title', mod.title),
-    node('span', 'mod-card-byline', [mod.author, mod.version].filter(Boolean).join(' · '))
-  );
+  const byline = node('span', 'mod-card-byline', [mod.author, mod.version].filter(Boolean).join(' · '));
+  byline.title = byline.textContent;
+  const meta = node('span', 'mod-card-meta');
+  meta.append(byline, edition);
+  copy.append(title, meta);
   button.append(preview, copy);
   button.addEventListener('click', () => openDetails(mod));
   card.append(button);
@@ -134,13 +147,21 @@ function catalogFeedback(message, state) {
   $('#catalog-spinner').hidden = state !== 'loading';
   $('#catalog-skeleton').hidden = state !== 'loading';
   $('#retry-catalog').hidden = state !== 'error';
+  $('#any-edition').hidden = state !== 'empty' || $('#mod-edition').value === 'all';
 }
 
 function updateSearchControls() {
   const hasQuery = Boolean($('#mod-search').value);
   $('#clear-search').hidden = !hasQuery;
   $('#search-shortcut').hidden = hasQuery;
-  $('#reset-filters').hidden = category === 'all' && $('#mod-edition').value === 'all';
+  $('#reset-filters').hidden = !hasQuery && category === 'all' && $('#mod-edition').value === 'all';
+}
+
+function setResultsLayout(layout) {
+  $('#catalog-results').dataset.layout = layout;
+  $('#grid-mode').setAttribute('aria-pressed', String(layout === 'grid'));
+  $('#list-mode').setAttribute('aria-pressed', String(layout === 'list'));
+  localStorage.setItem('results-layout', layout);
 }
 
 function chooseCategory(button) {
@@ -158,15 +179,15 @@ async function browse(targetPage = 1, focusHeading = false) {
   const query = $('#mod-search').value.trim();
   const edition = $('#mod-edition').value;
   const label = $('#mod-categories [aria-pressed="true"]').textContent;
-  const title = query ? label + ' results for “' + query + '”' : category === 'all' ? 'All mods' : label;
+  const title = query ? (category === 'all' ? 'Results' : label) + ' for “' + query + '”' : label;
   heading.textContent = title;
   heading.title = title;
   grid.setAttribute('aria-busy', 'true');
   grid.replaceChildren();
   $('#catalog-pagination').hidden = true;
   catalogFeedback('Loading mods…', 'loading');
-  $('#catalog-results').scrollTop = 0;
-  if (focusHeading) heading.focus();
+  $('#discover-view').scrollTop = 0;
+  if (focusHeading) heading.focus({ preventScroll: true });
   try {
     const listing = await desktop.listMods({ category, query, edition, sort: $('#mod-sort').value, page: targetPage });
     if (token !== listingRequest) return;
@@ -175,12 +196,13 @@ async function browse(targetPage = 1, focusHeading = false) {
     if (edition !== 'all') {
       emptyMessage = listing.more || listing.page > 1 ? 'No matching editions on this page.' : 'No mods matched this edition filter.';
     }
-    catalogFeedback(listing.entries.length ? '' : emptyMessage);
+    catalogFeedback(listing.entries.length ? '' : emptyMessage, 'empty');
     page = listing.page;
     $('#catalog-pagination').hidden = page <= 1 && !listing.more;
     $('#page-number').textContent = 'Page ' + page;
     $('#previous-page').disabled = page <= 1;
     $('#next-page').disabled = !listing.more;
+    if (focusHeading) $('.results-toolbar').scrollIntoView({ block: 'start' });
   } catch (error) {
     if (token === listingRequest) catalogFeedback(errorMessage(error), 'error');
   } finally {
@@ -202,6 +224,9 @@ async function openDetails(mod, jobId = null) {
   $('#mod-compatibility').hidden = true;
   $('#install-guide').hidden = true;
   $('#mod-download-options').hidden = true;
+  $('#retry-details').hidden = true;
+  $('#retry-details').onclick = () => openDetails(mod, jobId);
+  $('#install-guide-plan').open = false;
   $('#mod-version').replaceChildren();
   $('#mod-detail-status').textContent = 'Loading mod details…';
   setImage($('#mod-image'), mod.image);
@@ -224,13 +249,20 @@ async function openDetails(mod, jobId = null) {
     $('#mod-compatibility').hidden = false;
     $('#mod-detail-status').textContent = details.releases.length ? '' : 'This mod has no file available for in-app download.';
     $('#mod-download-options').hidden = !details.releases.length;
+    $('.release-info').scrollTop = 0;
     $('#mod-version').replaceChildren(...details.releases.map((release, index) => {
       const label = [release.version + (release.current && release.version !== 'Current release' ? ' (current)' : ''), release.size];
       return new Option(label.filter(Boolean).join(' · '), String(index));
     }));
+    if (mod.version && mod.id && !jobId) {
+      const reviewedIndex = details.releases.findIndex(release => release.reviewedBuilds && release.version === mod.version);
+      if (reviewedIndex >= 0) $('#mod-version').selectedIndex = reviewedIndex;
+    }
     changeGuidedRelease();
   } catch (error) {
-    if (token === detailRequest && dialog.open) $('#mod-detail-status').textContent = errorMessage(error);
+    if (token !== detailRequest || !dialog.open) return;
+    $('#mod-detail-status').textContent = errorMessage(error);
+    $('#retry-details').hidden = false;
   }
 }
 
@@ -258,6 +290,8 @@ async function changeGuidedRelease() {
   guideOffer = null;
   guideReview = null;
   guideError = '';
+  $('#install-guide-plan').open = false;
+  $('.release-info').scrollTop = 0;
   updateDownloadButton();
   if (!release) return;
   try {
@@ -287,21 +321,52 @@ const downloadStages = {
   'install-failed': 'File downloaded'
 };
 
-function renderQueueProgress(job, progress = job) {
+function transferLabel(progress) {
+  const values = [downloadStages[progress.state] || 'Preparing'];
+  if (typeof progress.percent === 'number') values.push(progress.percent + '%');
+  const size = transferSize(progress);
+  if (size) values.push(size);
+  return values.join(' · ');
+}
+
+function transferSize(progress) {
+  if (progress.total > 0) return sizeLabel(progress.received) + ' / ' + sizeLabel(progress.total);
+  return progress.received > 0 ? sizeLabel(progress.received) : '';
+}
+
+function updateProgress(bar, percent) {
+  if (typeof percent === 'number') bar.value = percent;
+  else bar.removeAttribute('value');
+}
+
+function renderQueueProgress(job) {
   const row = $('#download-list').querySelector('[data-job-id="' + job.id + '"]');
   if (!row) return;
   const bar = row.querySelector('progress');
-  bar.hidden = job.state !== 'downloading';
-  if (typeof progress.percent === 'number') bar.value = progress.percent;
-  else bar.removeAttribute('value');
-  const state = downloadStages[progress.state] || downloadStages[job.state] || 'Preparing';
-  const detail = job.state === 'downloading' && typeof progress.percent === 'number' ? ' · ' + progress.percent + '%' : '';
-  row.querySelector('.install-version').textContent = state + detail + (job.message ? ' · ' + job.message : '');
+  const active = ['preparing', 'downloading'].includes(job.state);
+  bar.hidden = !active;
+  const progress = currentProgress?.jobId === job.id ? currentProgress : job;
+  updateProgress(bar, progress.percent);
+  const state = downloadStages[job.state];
+  let label = job.message || state;
+  if (job.state === 'failed' && job.message) label = state + ' · ' + job.message;
+  row.querySelector('.install-version').textContent = active ? transferLabel(progress) : label;
+}
+
+function rowIcon(name, enabled = false) {
+  const icon = node('span', 'install-icon');
+  icon.dataset.enabled = String(enabled);
+  const source = $('#row-icons').content.querySelector('[data-lucide="' + name + '"]');
+  icon.append(source.cloneNode(true));
+  return icon;
 }
 
 function renderQueue() {
   const jobs = downloads || [];
-  $('#empty-downloads').hidden = Boolean(jobs.length);
+  $('#empty-downloads').hidden = Boolean(jobs.length || lastSnapshot?.pending);
+  const active = jobs.filter(job => ['queued', 'preparing', 'downloading', 'ready'].includes(job.state)).length;
+  $('#queue-count').textContent = active;
+  $('#queue-count').hidden = !active;
   $('#download-list').replaceChildren(...[...jobs].reverse().map(job => {
     const row = node('article', 'install-item queue-row');
     row.dataset.jobId = job.id;
@@ -311,7 +376,7 @@ function renderQueue() {
     bar.max = 100;
     bar.setAttribute('aria-label', job.title + ' download progress');
     copy.append(node('div', 'install-name', job.title + ' · ' + job.version), node('div', 'install-version'), bar);
-    row.append(copy);
+    row.append(rowIcon(job.state === 'installed' ? 'check' : 'file-archive', job.state === 'installed'), copy);
     const controls = {
       queued: ['Cancel', () => desktop.cancelDownload(job.id)],
       preparing: ['Cancel', () => desktop.cancelDownload(job.id)],
@@ -347,30 +412,43 @@ function sizeLabel(bytes) {
 function renderDownload(progress) {
   if (!progress || progress.revision <= downloadRevision) return;
   downloadRevision = progress.revision;
+  currentProgress = progress;
   const panel = $('#download-panel');
   const bar = $('#download-bar');
   const title = $('#download-title');
-  panel.hidden = false;
-  if (progress.state === 'preparing') $('.inspector').scrollTop = 0;
-  panel.dataset.state = progress.state;
+  panel.hidden = !['preparing', 'downloading', 'paused', 'interrupted'].includes(progress.state);
   title.textContent = progress.title;
   title.title = progress.filename || progress.title;
-  $('#download-percent').textContent = progress.percent === null ? '' : progress.percent + '%';
-  if (progress.percent === null && ['preparing', 'downloading', 'interrupted'].includes(progress.state)) bar.removeAttribute('value');
-  else bar.value = progress.percent ?? 0;
+  $('#download-percent').textContent = typeof progress.percent === 'number' ? progress.percent + '%' : '';
+  updateProgress(bar, progress.percent);
   const stage = downloadStages[progress.state];
   if ($('#download-stage').textContent !== stage) $('#download-stage').textContent = stage;
-  $('#download-size').textContent = progress.total > 0
-    ? sizeLabel(progress.received) + ' / ' + sizeLabel(progress.total)
-    : progress.received > 0 ? sizeLabel(progress.received) : '';
-  $('#download-message').textContent = progress.message;
-  $('#download-message').hidden = !progress.message;
+  $('#download-size').textContent = transferSize(progress);
   const queueJob = downloads?.find(job => job.id === progress.jobId);
   if (queueJob && queueJob.state === 'downloading') {
     Object.assign(queueJob, { percent: progress.percent, received: progress.received, total: progress.total });
-    renderQueueProgress(queueJob, progress);
+    renderQueueProgress(queueJob);
   }
-  if (chosenDownload()?.id === progress.jobId) updateDownloadButton();
+  const chosen = chosenDownload();
+  if (chosen?.id === progress.jobId) renderGuideStatus(chosen);
+}
+
+function renderGuideStatus(job) {
+  const status = $('#install-guide-status');
+  const review = guideReview?.id === job?.id ? guideReview : null;
+  const bar = $('#guide-progress');
+  const progress = currentProgress?.jobId === job?.id ? currentProgress : job;
+  const transferring = ['preparing', 'downloading'].includes(job?.state);
+  bar.hidden = !transferring;
+  if (transferring) updateProgress(bar, progress.percent);
+  let message = job?.message || '';
+  if (job?.state === 'queued') message = 'Waiting for the active download.';
+  if (transferring) message = transferLabel(progress);
+  if (review?.ready) message = 'Check the changes above before installing.';
+  if (guidePending && job?.state === 'ready') message = review?.ready ? 'Installing mod…' : 'Checking the archive…';
+  message = guideError || review?.warning || message;
+  status.dataset.state = guideError || job?.state === 'failed' ? 'error' : review?.warning && !review.installed ? 'warning' : job?.state;
+  if (status.textContent !== message) status.textContent = message;
 }
 
 function updateDownloadButton() {
@@ -381,6 +459,10 @@ function updateDownloadButton() {
   const files = review ? review.files : guideOffer?.files;
   const jobWaiting = ['queued', 'preparing', 'downloading'].includes(job?.state);
   const button = $('#download-mod');
+  const installed = Boolean(review?.installed);
+  $('#view-library').hidden = !installed;
+  button.hidden = installed;
+  $('#mod-download-note').hidden = installed;
   $('#install-guide').hidden = !release;
   $('#mod-version').disabled = guidePending;
   button.disabled = !release || !lastSnapshot || guidePending || jobWaiting || job?.state === 'saved' ||
@@ -408,11 +490,7 @@ function updateDownloadButton() {
   list.hidden = !fileRows.length && !notes.length;
   $('#install-guide-plan').hidden = !review?.text;
   $('#install-guide-output').textContent = review?.text || '';
-  const progress = $('#download-panel').dataset.state;
-  const percent = $('#download-percent').textContent;
-  const message = guideError || review?.warning || (job?.state === 'queued' ? 'Waiting for the active download.'
-    : jobWaiting ? (downloadStages[progress] || 'Preparing') + (percent ? ' · ' + percent : '') : job?.message || '');
-  if ($('#install-guide-status').textContent !== message) $('#install-guide-status').textContent = message;
+  renderGuideStatus(job);
 }
 
 async function runGuidedAction() {
@@ -436,7 +514,8 @@ async function runGuidedAction() {
     } else if (['failed', 'cancelled'].includes(job?.state)) {
       await desktop.retryDownload(job.id);
     } else {
-      openedJobId = await desktop.downloadRelease(pageUrl, release.downloadPage);
+      const id = await desktop.downloadRelease(pageUrl, release.downloadPage);
+      if (token === offerRequest) openedJobId = id;
     }
   } catch (error) {
     if (token === offerRequest) guideError = errorMessage(error);
@@ -458,6 +537,10 @@ function renderGame(game, busy) {
     : game.buildAlerts?.[0] || (alerts.length ? 'Game check found items to review.' : '');
   $('#game-health-warning').textContent = warning;
   $('#game-health-warning').hidden = !warning;
+  $('#open-setup').dataset.state = warning ? 'warning' : active ? 'ready' : 'missing';
+  $('#open-setup').title = warning || 'Game setup';
+  $('#dock-edition').textContent = active ? 'GTA V ' + editionName(active.edition) : 'Game setup';
+  $('#dock-build').textContent = warning ? 'Check setup' : active ? 'Build ' + active.version : 'Choose folder';
   $('#check-game-health').disabled = busy || !active;
   $('#game-health-report').hidden = !game.health;
   $('#game-health-output').textContent = [game.health?.previous ? 'Previous build ' + game.health.previous : '',
@@ -503,7 +586,7 @@ function createCatalogButton(mod) {
   arrow.textContent = '›';
   button.append(copy, arrow);
   button.addEventListener('click', () => {
-    selectView('discover');
+    $('#reviewed-dialog').close();
     openDetails(mod);
   });
   return button;
@@ -555,10 +638,7 @@ function createInstallRow(record, busy) {
   const row = document.createElement('article');
   row.className = 'install-item';
 
-  const icon = document.createElement('span');
-  icon.className = 'install-icon';
-  icon.setAttribute('aria-hidden', 'true');
-  icon.textContent = '✓';
+  const icon = rowIcon(record.disabled ? 'box' : 'check', !record.disabled);
 
   const copy = document.createElement('div');
   copy.className = 'install-copy';
@@ -601,14 +681,13 @@ function renderLibraryRows(installed, scan, game, busy) {
     const row = node('article', 'install-item');
     const copy = node('div', 'install-copy');
     copy.append(node('div', 'install-name', mod.title), node('div', 'install-version', mod.enabled ? 'Enabled' : 'Disabled'));
-    row.append(copy, modControls(desktop.changeModDropMod, mod.id, mod.enabled, busy));
+    row.append(rowIcon(mod.enabled ? 'check' : 'box', mod.enabled), copy, modControls(desktop.changeModDropMod, mod.id, mod.enabled, busy));
     return row;
   }));
   $('#detected-mods').replaceChildren(...matchingDetected.map(mod => {
     const row = node('article', 'install-item');
     const copy = node('div');
-    const icon = node('span', 'install-icon', '▤');
-    icon.setAttribute('aria-hidden', 'true');
+    const icon = rowIcon('box');
     copy.append(node('div', 'install-name', mod.name), node('div', 'install-version', mod.kind + ' · ' + mod.relativePath));
     row.append(icon, copy);
     return row;
@@ -633,7 +712,7 @@ function renderLibrary(installed, busy) {
   folders.value = choices.find(choice => choice.value.toLowerCase() === game?.folder?.toLowerCase())?.value || choices[0].value;
   folders.disabled = busy || !scan || !scan.folders.length;
   $('#add-library-folder').disabled = busy;
-  $('#refresh-library').disabled = busy;
+  $('#refresh-library').disabled = busy || $('#refresh-library').ariaBusy === 'true';
   $('#clean-game-folder').disabled = busy || !scan?.count;
   $('#restore-cleanup').hidden = !scan?.backup;
   $('#restore-cleanup').disabled = busy;
@@ -659,12 +738,15 @@ function renderLibrary(installed, busy) {
   else if (!scan) status.textContent = 'Scanning game folders…';
   else if (!game?.game) status.textContent = 'Choose a Legacy or Enhanced installation to see its mods.';
   else if (scan.skipped.length) status.textContent = 'Linked mod paths were skipped. ' + scan.skipped.join(', ');
-  else status.textContent = scan.count ? scan.count + ' detected mod items can be moved to backup.' : '';
+  else status.textContent = scan.count ? scan.count + (scan.count === 1 ? ' item' : ' items') + ' detected. Cleaning moves these to a backup.' : '';
 }
 
 async function refreshLibrary() {
   if (!lastSnapshot) return;
   const ticket = ++scanRequest;
+  const refresh = $('#refresh-library');
+  refresh.ariaBusy = 'true';
+  refresh.disabled = true;
   const folder = lastSnapshot.game.folder;
   const edition = lastSnapshot.game.game?.edition;
   scanError = '';
@@ -677,6 +759,11 @@ async function refreshLibrary() {
     if (ticket !== scanRequest) return;
     folderScan = null;
     scanError = errorMessage(error);
+  } finally {
+    if (ticket === scanRequest) {
+      refresh.ariaBusy = 'false';
+      refresh.disabled = Boolean(lastSnapshot.busy || cleanupPending || modDropRequestPending);
+    }
   }
   render(lastSnapshot);
 }
@@ -710,9 +797,11 @@ function renderModDrop(state, game, busy) {
   preview.textContent = state.preview?.text || '';
   const placeholder = $('#moddrop-plan-note');
   placeholder.hidden = Boolean(state.preview?.text);
-  placeholder.textContent = state.operation === 'previewing'
-    ? 'ModDrop V is analyzing the archive…'
-    : 'Preview the package to see the files, dependencies, and game settings it will change.';
+  if (state.operation === 'previewing') placeholder.textContent = 'ModDrop V is analyzing the archive…';
+  else if (!game.game) placeholder.textContent = 'Choose a GTA V folder in Game setup to preview an install.';
+  else if (!state.executable) placeholder.textContent = 'Choose ModDrop V to enable install previews.';
+  else if (!state.archive) placeholder.textContent = 'Choose an archive to preview the files and dependencies it will change.';
+  else placeholder.textContent = 'Preview the package to check file changes before installing.';
 
   $('#moddrop-result').hidden = !state.result?.text;
   if (state.result?.text) {
@@ -749,6 +838,7 @@ function render(snapshot) {
 
   const pending = snapshot.pending;
   $('#pending-panel').hidden = !pending;
+  $('#empty-downloads').hidden = Boolean(downloads.length || pending);
   $('#retry-install').disabled = busy || !pending?.valid;
   if (pending) $('#pending-name').textContent = pending.valid ? pending.filename : 'Download the release again to replace this archive.';
   if (!$('#library-view').hidden && (gameChanged ||
@@ -768,7 +858,10 @@ function selectView(view, focus = false) {
     if (active) $(entry.tab).setAttribute('aria-current', 'page');
     else $(entry.tab).removeAttribute('aria-current');
   }
-  if (focus) $(views[view].focus).focus();
+  if (focus) {
+    $(views[view].panel).scrollTop = 0;
+    $(views[view].focus).focus({ preventScroll: true });
+  }
   if (view === 'library') refreshLibrary();
   if (view === 'downloads') renderQueue();
 }
@@ -778,6 +871,9 @@ $('#search-form').addEventListener('submit', event => {
   browse();
 });
 $('#mod-search').addEventListener('input', updateSearchControls);
+$('#grid-mode').addEventListener('click', () => setResultsLayout('grid'));
+$('#list-mode').addEventListener('click', () => setResultsLayout('list'));
+setResultsLayout(localStorage.getItem('results-layout') === 'list' ? 'list' : 'grid');
 $('#clear-search').addEventListener('click', () => {
   const search = $('#mod-search');
   search.value = '';
@@ -785,29 +881,53 @@ $('#clear-search').addEventListener('click', () => {
   browse();
 });
 document.addEventListener('keydown', event => {
-  if (!event.ctrlKey || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k' || $('#mod-dialog').open) return;
+  if (!event.ctrlKey || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k' || $('dialog[open]')) return;
   event.preventDefault();
   selectView('discover', true);
   $('#mod-search').select();
 });
 $('#mod-categories').addEventListener('click', event => {
   const button = event.target.closest('[data-category]');
-  if (!button || button.dataset.category === category) return;
+  if (!button) return;
+  selectView('discover');
+  if (button.dataset.category === category) {
+    $('#discover-view').scrollTop = 0;
+    return;
+  }
   chooseCategory(button);
   browse();
 });
 $('#mod-sort').addEventListener('change', () => browse());
 $('#mod-edition').addEventListener('change', () => browse());
+$('#any-edition').addEventListener('click', () => {
+  $('#mod-edition').value = 'all';
+  browse(page, true);
+});
 $('#reset-filters').addEventListener('click', () => {
   chooseCategory($('#mod-categories [data-category="all"]'));
   $('#mod-edition').value = 'all';
-  browse(1, true);
+  $('#mod-search').value = '';
+  browse();
+  $('#mod-search').focus();
 });
 $('#retry-catalog').addEventListener('click', () => browse(page));
 $('#previous-page').addEventListener('click', () => browse(page - 1, true));
 $('#next-page').addEventListener('click', () => browse(page + 1, true));
 $('#mod-image').addEventListener('error', event => { event.target.hidden = true; });
-$('#close-mod').addEventListener('click', () => $('#mod-dialog').close());
+for (const button of document.querySelectorAll('.close-dialog')) {
+  button.addEventListener('click', () => button.closest('dialog').close());
+}
+$('#open-reviewed').addEventListener('click', () => $('#reviewed-dialog').showModal());
+$('#open-setup').addEventListener('click', () => {
+  $('#setup-status').textContent = '';
+  $('#setup-dialog').showModal();
+});
+$('#dismiss-status').addEventListener('click', () => { $('#app-status').hidden = true; });
+$('#view-library').addEventListener('click', () => {
+  $('#mod-dialog').close();
+  $('#library-search').value = '';
+  selectView('library', true);
+});
 $('#mod-version').addEventListener('change', changeGuidedRelease);
 $('#mod-dialog').addEventListener('close', () => {
   if ($('#mod-dialog').open) return;
@@ -820,6 +940,7 @@ $('#nav-discover').addEventListener('click', () => selectView('discover', true))
 $('#nav-install').addEventListener('click', () => selectView('install', true));
 $('#nav-installed').addEventListener('click', () => selectView('library', true));
 $('#nav-downloads').addEventListener('click', () => selectView('downloads', true));
+$('#download-panel').addEventListener('click', () => selectView('downloads', true));
 $('#discover-from-library').addEventListener('click', () => selectView('discover', true));
 $('#discover-from-downloads').addEventListener('click', () => selectView('discover', true));
 $('#refresh-library').addEventListener('click', refreshLibrary);

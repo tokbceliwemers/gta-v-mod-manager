@@ -87,14 +87,15 @@ test('filters Enhanced and Legacy together with source pagination and unknown ed
   const html = '<div class="file-list">' +
     card('convertible', 'Convertible', '<li>Car</li><li>Add-On</li><li>Featured</li><li>Enhanced</li>') +
     card('pickup', 'Pickup [Legacy + Enhanced]') +
+    card('coupe', 'Coupe [Add-On l Legacy / Enhanced]') +
     card('sedan', 'Sedan [Legacy only]') +
     card('textures', 'Textures [Enhanced Graphics]') +
     '</div><ul class="pagination" data-page="2" data-total="4"></ul>';
   const listing = readListing(html, 'vehicles');
   const matches = filter => listing.entries.filter(entry => matchesEdition(entry.editions, filter)).map(entry => entry.title);
-  assert.deepEqual(matches('enhanced'), ['Convertible', 'Pickup [Legacy + Enhanced]']);
-  assert.deepEqual(matches('legacy'), ['Pickup [Legacy + Enhanced]', 'Sedan [Legacy only]']);
-  assert.deepEqual(matches('both'), ['Pickup [Legacy + Enhanced]']);
+  assert.deepEqual(matches('enhanced'), ['Convertible', 'Pickup [Legacy + Enhanced]', 'Coupe [Add-On l Legacy / Enhanced]']);
+  assert.deepEqual(matches('legacy'), ['Pickup [Legacy + Enhanced]', 'Coupe [Add-On l Legacy / Enhanced]', 'Sedan [Legacy only]']);
+  assert.deepEqual(matches('both'), ['Pickup [Legacy + Enhanced]', 'Coupe [Add-On l Legacy / Enhanced]']);
   assert.deepEqual(matches('unlisted'), ['Textures [Enhanced Graphics]']);
   assert.deepEqual([listing.page, listing.more], [2, true]);
   assert.equal(readListing('<div class="file-list"></div>', 'vehicles', 4).page, 4);
