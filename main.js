@@ -5,7 +5,9 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { loadCatalog, findDependency, findModByDownload, findModByPage, compatibleRelease } = require('./lib/catalog');
-const { SITE, CATEGORIES, modPageUrl, archiveUrl, listingUrl, fetchPage, readListing, readMod, matchesEdition, downloadBytes } = require('./lib/gta5mods');
+const { SITE, CATEGORIES, modPageUrl, archiveUrl, listingUrl, fetchPage, readListing, readMod, downloadBytes } = require('./lib/gta5mods');
+const { FilteredListing } = require('./lib/filtered-listing');
+const { checkAppUpdate, downloadAppUpdate } = require('./lib/app-updates');
 const { extractMappedFiles } = require('./lib/archive');
 const { downloadVerifiedDependency } = require('./lib/download');
 const { detectGameFolder, assertGameStopped } = require('./lib/game');
@@ -15,7 +17,8 @@ const { modForRecord, planManagedChange, applyManagedChange } = require('./lib/m
 const { hashFile, installFilesTransactional, listInstallations, recoverInterruptedInstall, undoLastInstallation, readJson, writeJsonAtomic, validateTargetPath } = require('./lib/installer');
 const {
   ARCHIVE_EXTENSIONS, INSTALL_KINDS, isModDropArchive, readArchive, resolveExecutable,
-  findExecutable, executableStamp, installArgs, runModDrop, supportsPreview, comparablePlan, latestUndo, parseInstalledMods, parseProfiles
+  findExecutable, managedExecutable, provisionModDrop, executableStamp, installArgs, runModDrop, supportsPreview,
+  comparablePlan, latestUndo, parseInstalledMods, parseProfiles
 } = require('./lib/moddrop');
 
 const DEFAULT_ENHANCED_PATH = 'C:\\Program Files\\Rockstar Games\\Grand Theft Auto V Enhanced';
@@ -23,6 +26,9 @@ const DOWNLOAD_PARTITION = 'persist:gtav-mod-manager-site';
 const SUPPORT_URL = 'https://support.rockstargames.com/articles/25mTxnG63MfCGZua50IhjH/launching-grand-theft-auto-v-on-pc-in-offline-mode';
 const VERIFY_URL = 'https://support.rockstargames.com/articles/1LPrvXoriD2629aSKW2gnQ/how-to-verify-game-files-in-the-rockstar-games-launcher';
 const PROFILE_PREFIX = 'GTA V Manager - ';
+const canUpdate = app.isPackaged && process.platform === 'win32' && process.arch === 'x64';
+let updateState = { state: 'idle', supported: canUpdate };
+let offeredUpdate;
 
 let mainWindow;
 let downloadWindow;
@@ -31,6 +37,7 @@ let downloadProgress;
 let progressRevision = 0;
 let snapshotRevision = 0;
 const detailsCache = new Map();
+let activeListing;
 const downloadJobs = new Map();
 const installReviews = new Map();
 let catalog;
@@ -60,6 +67,7 @@ const modDrop = {
   operation: null
 };
 
+app.setName('gtav-mod-manager');
 const haveSingleInstanceLock = app.requestSingleInstanceLock();
 if (!haveSingleInstanceLock) app.quit();
 else app.on('second-instance', () => {
@@ -215,7 +223,8 @@ async function buildSnapshot() {
       history: modDrop.history ? {
         installed: modDrop.history.installed, changes: modDrop.history.changes, latest: modDrop.history.latest
       } : null,
-      operation: modDrop.operation
+      operation: modDrop.operation,
+      settingUp: Boolean(modDrop.settingUp)
     },
     status,
     downloadProgress,
@@ -260,11 +269,27 @@ async function rememberModDropArchive(filePath, filename) {
   await savePreferences();
 }
 
-async function modDropTarget() {
+async function prepareModDrop() {
+  modDrop.settingUp = true;
+  const previousStatus = status;
+  setStatus('Downloading and verifying the official ModDrop V package…', 'busy');
+  const setupStatus = status;
+  try {
+    const executable = await provisionModDrop(userData);
+    modDrop.executable = executable;
+    modDrop.verifiedEngine = null;
+    return executable;
+  } finally {
+    modDrop.settingUp = false;
+    if (status === setupStatus) status = previousStatus;
+  }
+}
+
+async function modDropTarget(installIfMissing = false) {
   const { snapshot, game } = await selectedGame();
   if (!game) throw new Error('Choose a GTA V Legacy or Enhanced game folder first.');
-  const executable = await resolveExecutable(modDrop.executable);
-  if (!executable) throw new Error('Choose mdvctl.exe from your extracted ModDrop V folder.');
+  const executable = await resolveExecutable(modDrop.executable) || (installIfMissing ? await prepareModDrop() : null);
+  if (!executable) throw new Error('Open Install archive to download ModDrop V or choose an existing installation.');
   const engine = `${executable}:${await executableStamp(executable)}`;
   if (modDrop.verifiedEngine !== engine) {
     const help = await runModDrop(executable, [], { timeout: 15_000 });
@@ -544,7 +569,7 @@ async function makeInstallReview(job) {
       : existing ? 'This release is already tracked in Installed.' : '';
     return { ...base, mode: 'catalog', ready, files, warning };
   }
-  const target = await modDropTarget();
+  const target = await modDropTarget(true);
   if (target.folder !== folder || target.edition !== game.edition || target.version !== game.version) {
     throw new Error('The game changed during preview. Review the archive again.');
   }
@@ -622,6 +647,7 @@ function finishDownload(request, state, message) {
 }
 
 async function downloadRelease(pageUrl, downloadPage) {
+  if (updateState.state === 'opening') throw new Error('The app is starting its update installer.');
   const { details, release } = getRelease(pageUrl, downloadPage);
   const existing = [...downloadJobs.values()].find(job => job.downloadPage === downloadPage && job.pageUrl === pageUrl &&
     ['queued', 'preparing', 'downloading', 'ready'].includes(job.state));
@@ -794,18 +820,73 @@ function createMainWindow() {
 }
 
 ipcMain.handle('app:get-snapshot', () => buildSnapshot());
+ipcMain.handle('app:get-update', () => updateState);
+
+function publishUpdate(state, fields = {}) {
+  updateState = { state, supported: canUpdate, version: offeredUpdate?.version, ...fields };
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('app:update', updateState);
+  return updateState;
+}
+
+async function refreshUpdate(quiet = false) {
+  if (!canUpdate || ['checking', 'downloading', 'opening'].includes(updateState.state)) return updateState;
+  publishUpdate('checking');
+  try {
+    offeredUpdate = await checkAppUpdate(app.getVersion());
+    return publishUpdate(offeredUpdate ? 'available' : 'current');
+  } catch (error) {
+    return publishUpdate(quiet ? 'idle' : 'check-failed', { message: error.message });
+  }
+}
+
+ipcMain.handle('app:check-update', () => refreshUpdate());
+ipcMain.handle('app:apply-update', async () => {
+  if (!canUpdate || !offeredUpdate || !['available', 'failed', 'ready'].includes(updateState.state)) return updateState;
+  publishUpdate('downloading', { percent: 0 });
+  try {
+    const setup = await downloadAppUpdate(offeredUpdate, userData, percent => {
+      if (percent !== updateState.percent) publishUpdate('downloading', { percent });
+    });
+    if (busy || downloading || [...downloadJobs.values()].some(job => job.state === 'queued')) {
+      return publishUpdate('ready', { message: 'Finish the current mod operation, then install the update.' });
+    }
+    // Keep game and archive changes blocked while Windows starts the installer.
+    busy = true;
+    publishUpdate('opening');
+    let error;
+    try { error = await shell.openPath(setup); }
+    finally { busy = false; }
+    if (error) throw new Error('Windows could not open the update installer. ' + error);
+    app.quit();
+    return updateState;
+  } catch (error) {
+    return publishUpdate('failed', { message: error.message });
+  }
+});
 ipcMain.handle('app:list-mods', async (_event, options) => {
   const category = Object.hasOwn(CATEGORIES, options?.category) ? options.category : 'all';
-  const html = await fetchPage(fetch, listingUrl(options), options);
   const page = Number.isSafeInteger(options?.page) && options.page > 0 ? options.page : 1;
-  const listing = readListing(html, category, page);
-  listing.entries = listing.entries.map(entry => {
-    const cachedEditions = detailsCache.get(entry.pageUrl)?.compatibility.editions || [];
-    const reviewed = findModByPage(catalog, entry.pageUrl);
-    const reviewedEditions = reviewed && reviewed.version === entry.version ? Object.keys(reviewed.supportedBuilds) : [];
-    return { ...entry, editions: [...new Set([...entry.editions, ...cachedEditions, ...reviewedEditions])] };
-  }).filter(entry => matchesEdition(entry.editions, options?.edition));
-  return listing;
+  const edition = ['enhanced', 'legacy', 'both', 'unlisted'].includes(options?.edition) ? options.edition : 'all';
+  const query = { category, sort: options?.sort, query: typeof options?.query === 'string' ? options.query.trim().slice(0, 120) : '' };
+  const key = listingUrl(query) + '|' + edition;
+  if (activeListing?.key !== key) {
+    activeListing?.controller.abort();
+    const controller = new AbortController();
+    async function readSource(sourcePage) {
+      const request = { ...query, page: sourcePage };
+      const html = await fetchPage(fetch, listingUrl(request), request, controller.signal);
+      const listing = readListing(html, category, sourcePage);
+      listing.entries = listing.entries.map(entry => {
+        const cached = detailsCache.get(entry.pageUrl)?.compatibility.editions || [];
+        const reviewed = findModByPage(catalog, entry.pageUrl);
+        const known = reviewed && reviewed.version === entry.version ? Object.keys(reviewed.supportedBuilds) : [];
+        return { ...entry, editions: [...new Set([...entry.editions, ...cached, ...known])] };
+      });
+      return listing;
+    }
+    activeListing = { key, controller, readSource, filtered: new FilteredListing(edition, readSource, controller.signal) };
+  }
+  return edition === 'all' ? activeListing.readSource(page) : activeListing.filtered.page(page);
 });
 ipcMain.handle('app:mod-details', (_event, pageUrl) => openModDetails(pageUrl));
 ipcMain.handle('app:download-release', (_event, pageUrl, downloadPage) => downloadRelease(pageUrl, downloadPage));
@@ -837,6 +918,7 @@ ipcMain.handle('app:cancel-download', async (_event, id) => {
   finishDownload(request, 'cancelled', 'Download cancelled.');
 });
 ipcMain.handle('app:retry-download', async (_event, id) => {
+  if (updateState.state === 'opening') throw new Error('The app is starting its update installer.');
   const job = downloadJobs.get(id);
   if (!job || !['failed', 'cancelled'].includes(job.state)) throw new Error('This download is already queued or completed.');
   Object.assign(job, { state: 'queued', filename: null, received: 0, total: 0, percent: null, message: '' });
@@ -1274,6 +1356,11 @@ ipcMain.handle('app:undo', async () => {
   }
   return buildSnapshot();
 });
+ipcMain.handle('app:moddrop-setup', () => runModDropTask('preparing', 'Setting up ModDrop V…', async () => {
+  await prepareModDrop();
+  clearModDropGameState();
+  return { text: 'ModDrop V is ready to preview archives.', kind: 'success' };
+}));
 ipcMain.handle('app:moddrop-choose-executable', async () => {
   checkIdle();
   const result = await dialog.showOpenDialog(mainWindow, {
@@ -1315,8 +1402,8 @@ ipcMain.handle('app:moddrop-kind', async (_event, kind) => {
 });
 ipcMain.handle('app:moddrop-preview', () => runModDropTask('previewing', 'Building the ModDrop V install plan…', async () => {
   clearModDropReview();
-  const target = await modDropTarget();
   const archive = await readArchive(modDrop.archive?.path);
+  const target = await modDropTarget(true);
   modDrop.preview = await previewModDrop(target, archive, await hashFile(archive.path));
   if (!modDrop.preview.ready) return { text: 'ModDrop V could not prepare this package. Review its output.', kind: 'error' };
   try { await checkModDropOverlap(target, modDrop.preview); }
@@ -1481,7 +1568,11 @@ app.whenReady().then(async () => {
   if (!preferences.gameDirectory) preferences.gameDirectory = DEFAULT_ENHANCED_PATH;
   catalog = await loadCatalog(path.join(__dirname, 'data', 'catalog.json'));
   const appDirectory = app.isPackaged ? path.dirname(process.execPath) : __dirname;
-  modDrop.executable = await findExecutable(preferences.modDropExecutable, appDirectory).catch(() => null);
+  modDrop.executable = await (async () => {
+    return await resolveExecutable(preferences.modDropExecutable) ||
+      await resolveExecutable(managedExecutable(userData)) ||
+      await findExecutable(null, appDirectory);
+  })().catch(() => null);
   if (preferences.modDropArchive?.path) {
     modDrop.archive = await readArchive(preferences.modDropArchive.path).then(archive => ({
       ...archive, filename: preferences.modDropArchive.filename || archive.filename
@@ -1507,6 +1598,7 @@ app.whenReady().then(async () => {
   siteSession.on('will-download', handleSiteDownload);
   createMainWindow();
   pumpDownloads();
+  refreshUpdate(true);
 });
 
 app.on('activate', () => {

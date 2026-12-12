@@ -6,13 +6,13 @@ Search GTA5-Mods.com, download mods from their original release pages, and insta
 
 ## Open the app
 
-Run `GTA V Mod Manager.exe` from the extracted Windows package or from the local build folder under `dist`. Keep the executable, `resources` folder, and license notices together. [Published Windows packages](https://github.com/tokbceliwemers/gta-v-mod-manager/releases)
+Run **GTA V Mod Manager Setup** to install the Windows app, or run `GTA V Mod Manager.exe` from the extracted portable ZIP. The app checks GitHub for updates in the background on launch. When an update is available, use **Update to …** in the sidebar to download and verify the new Windows installer. [Published Windows packages](https://github.com/tokbceliwemers/gta-v-mod-manager/releases)
 
 The app starts with `C:\Program Files\Rockstar Games\Grand Theft Auto V Enhanced` selected. Click the game name above **Play Story Mode** to open **Game setup**, then use **Choose folder** to select another Enhanced or Legacy installation. The app reads the edition and build from the selected game's executable.
 
 ## Install a mod
 
-1. In **Discover**, choose a sidebar category or press **Ctrl+K** to search. Use **Any edition** to filter results by tagged or labeled compatibility. The app remembers your choice of grid or list view. Select a result to see its description, available releases, and any listed game builds.
+1. In **Discover**, choose a sidebar category or press **Ctrl+K** to search. Use **Any edition** to filter results by tagged or labeled compatibility. The app searches across GTA5-Mods pages to collect up to 30 matches at a time. Select a result to see its description, available releases, and any listed game builds.
 2. Choose a version to see how its listed compatibility compares with the selected game. Click **Download for review**, then **Review install** to see file changes and dependencies. Click **Install mod** once you approve the plan. The **Downloads** tab queues files and lets you cancel, retry, or review a finished archive.
 3. Use **Play Story Mode** after installation. **Check setup** compares the current game build, tracked files, and available ModDrop V diagnostics. The app warns before launching when the build or a setup check needs review.
 
@@ -25,7 +25,7 @@ The catalog installer verifies each reviewed archive and its required files. It 
 
 ## Install with ModDrop V
 
-The **Install archive** view uses the `mdvctl.exe` included with an extracted copy of ModDrop V. The app looks for it in nearby folders. Use **Choose ModDrop V** to select `mdvctl.exe` if the tool is elsewhere. The integration was tested with ModDrop V 2.0.1. [ModDrop V on GTA5-Mods](https://www.gta5-mods.com/tools/moddropv-install-any-mods-in-just-a-few-clicks.)
+When an archive needs ModDrop V, the app downloads the official 2.0.1 release, verifies its SHA-256, and saves the tool with your app data. You can also use **Download ModDrop V** in **Install archive** to set it up ahead of time, or **Use existing copy** to select an installed `mdvctl.exe`. [ModDrop V on GTA5-Mods](https://www.gta5-mods.com/tools/moddropv-install-any-mods-in-just-a-few-clicks)
 
 1. Download a mod from GTA5-Mods or use **Choose archive** for a ZIP, RAR, 7Z, or OIV file. Use **Install type** when the package needs a specific option.
 2. Click **Preview install**. ModDrop V lists file changes, required dependencies, and any changes to the game's Story Mode setup. Close GTA V before applying the plan.
@@ -49,6 +49,6 @@ npm ci
 npm start
 ```
 
-`npm start` builds the local browser bundle for Discover's Aceternity UI Spotlight and Glowing Effect. Run `npm run build:ui` before packaging the Windows app. [Aceternity UI registry](https://ui.aceternity.com/docs/cli)
+`npm start` builds the local browser bundle for Discover's Aceternity UI Spotlight and Glowing Effect. Run `npm run build:windows` to build the Windows x64 setup and portable ZIP in `dist`. [Aceternity UI registry](https://ui.aceternity.com/docs/cli)
 
 Run `npm test` for the archive, build detection, installation, undo, and recovery tests. The tests use disposable folders.

@@ -4,7 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const test = require('node:test');
-const { extractMappedFiles } = require('../lib/archive');
+const { extractMappedFiles, extractVerifiedTool } = require('../lib/archive');
 
 const crcTable = (() => {
   const table = new Uint32Array(256);
@@ -85,6 +85,17 @@ async function fixture(t, entries) {
 function hash(text) {
   return createHash('sha256').update(text).digest('hex');
 }
+
+test('extracts verified Windows tool paths and still rejects normalized traversal', async t => {
+  const tool = await fixture(t, [{ name: 'engine\\mdvctl.exe', content: 'verified executable bytes' }]);
+  const staging = path.join(tool.root, 'stage');
+  await extractVerifiedTool(tool.archive, staging);
+  assert.equal(await fs.readFile(path.join(staging, 'engine', 'mdvctl.exe'), 'utf8'), 'verified executable bytes');
+
+  const escape = await fixture(t, [{ name: '..\\outside.exe', content: 'invalid' }]);
+  await assert.rejects(extractVerifiedTool(escape.archive, path.join(escape.root, 'stage')), /relative path|unsafe archive path/i);
+  await assert.rejects(fs.access(path.join(escape.root, 'outside.exe')), { code: 'ENOENT' });
+});
 
 test('extracts only exact mapped payloads and ignores reviewed documentation', async t => {
   const payload = 'verified mod bytes';

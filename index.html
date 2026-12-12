@@ -38,6 +38,7 @@
         </nav>
       </div>
       <div class="game-dock">
+        <button class="button button-secondary" id="app-update" type="button" hidden></button>
         <button id="download-panel" type="button" aria-label="Open active downloads" hidden>
           <span class="download-meta">
             <span id="download-stage" role="status"></span>
@@ -118,6 +119,10 @@
             <div class="skeleton-card"></div>
           </div>
           <ul class="mod-grid" id="mod-grid" aria-busy="true"></ul>
+          <div class="catalog-continuation" id="catalog-continuation" hidden>
+            <p>More results are available to check for matching editions.</p>
+            <button class="button button-secondary" id="continue-catalog" type="button">Keep searching</button>
+          </div>
           <nav class="catalog-pagination" id="catalog-pagination" aria-label="Result pages" hidden>
             <button class="button button-secondary" id="previous-page" type="button"><i data-lucide="chevron-left"></i>Previous</button>
             <span id="page-number"></span>
@@ -130,8 +135,11 @@
         <div class="view-heading"><h1 id="moddrop-heading" tabindex="-1">Install archive</h1></div>
         <section class="panel moddrop-card" aria-label="ModDrop V package selection">
           <div class="moddrop-row">
-            <div><h2>ModDrop V installer</h2><p id="moddrop-executable">Choose the mdvctl.exe file inside ModDrop V.</p></div>
-            <button class="button button-secondary" id="moddrop-choose-executable" type="button">Choose ModDrop V</button>
+            <div><h2>ModDrop V installer</h2><p id="moddrop-executable">The official package downloads automatically when you preview your first archive.</p></div>
+            <div class="install-row-actions">
+              <button class="button button-secondary" id="moddrop-setup" type="button">Download ModDrop V</button>
+              <button class="button button-secondary" id="moddrop-choose-executable" type="button">Use existing copy</button>
+            </div>
           </div>
           <div class="moddrop-row">
             <div><h2>Mod archive</h2><p id="moddrop-archive">Choose a ZIP, RAR, 7Z, or OIV package.</p></div>
@@ -310,6 +318,11 @@
       </details>
       <button class="text-button" id="support-link" type="button">Story Mode setup<i data-lucide="external-link"></i></button>
       <p id="setup-status" role="status"></p>
+      <div class="update-settings" id="update-settings" hidden>
+        <button class="button button-secondary" id="check-app-update" type="button">Check for app updates</button>
+        <button class="button button-accent" id="apply-app-update" type="button" hidden></button>
+        <p id="app-update-status" role="status"></p>
+      </div>
     </section>
   </dialog>
 

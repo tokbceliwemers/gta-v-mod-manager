@@ -325,6 +325,10 @@ select, .profile-actions input {
 [data-layout="list"] .mod-card-copy { padding: 15px 20px; gap: 8px; }
 [data-layout="list"] .mod-edition-tag { display: inline; font-size: 12px; }
 .catalog-pagination { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 22px 5px 5px; color: var(--muted); font-size: 13px; }
+.catalog-continuation { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; padding: 14px; color: var(--muted); }
+.update-settings { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--divider); }
+.update-settings p { flex-basis: 100%; color: var(--muted); font-size: 13px; }
+#app-update { white-space: normal; padding-block: 5px; }
 
 /* Game setup and mod details */
 dialog {

@@ -185,7 +185,8 @@ async function browse(targetPage = 1, focusHeading = false) {
   grid.setAttribute('aria-busy', 'true');
   grid.replaceChildren();
   $('#catalog-pagination').hidden = true;
-  catalogFeedback('Loading mods…', 'loading');
+  $('#catalog-continuation').hidden = true;
+  catalogFeedback(edition === 'all' ? 'Loading mods…' : 'Finding mods that match your edition…', 'loading');
   $('#discover-view').scrollTop = 0;
   if (focusHeading) heading.focus({ preventScroll: true });
   try {
@@ -194,7 +195,7 @@ async function browse(targetPage = 1, focusHeading = false) {
     grid.replaceChildren(...listing.entries.map(modCard));
     let emptyMessage = query ? 'No mods matched your search.' : 'No mods in this category.';
     if (edition !== 'all') {
-      emptyMessage = listing.more || listing.page > 1 ? 'No matching editions on this page.' : 'No mods matched this edition filter.';
+      emptyMessage = listing.canContinue ? 'No matching mods found so far.' : 'No more mods match this edition filter.';
     }
     catalogFeedback(listing.entries.length ? '' : emptyMessage, 'empty');
     page = listing.page;
@@ -202,6 +203,7 @@ async function browse(targetPage = 1, focusHeading = false) {
     $('#page-number').textContent = 'Page ' + page;
     $('#previous-page').disabled = page <= 1;
     $('#next-page').disabled = !listing.more;
+    $('#catalog-continuation').hidden = !listing.canContinue;
     if (focusHeading) $('.results-toolbar').scrollIntoView({ block: 'start' });
   } catch (error) {
     if (token === listingRequest) catalogFeedback(errorMessage(error), 'error');
@@ -446,6 +448,7 @@ function renderGuideStatus(job) {
   if (transferring) message = transferLabel(progress);
   if (review?.ready) message = 'Check the changes above before installing.';
   if (guidePending && job?.state === 'ready') message = review?.ready ? 'Installing mod…' : 'Checking the archive…';
+  if (guidePending && lastSnapshot?.modDrop.settingUp) message = 'Downloading and verifying the official ModDrop V package…';
   message = guideError || review?.warning || message;
   status.dataset.state = guideError || job?.state === 'failed' ? 'error' : review?.warning && !review.installed ? 'warning' : job?.state;
   if (status.textContent !== message) status.textContent = message;
@@ -780,8 +783,11 @@ async function runLibraryAction(action) {
 
 function renderModDrop(state, game, busy) {
   const installer = $('#moddrop-executable');
-  installer.textContent = state.executable || 'Choose the mdvctl.exe file inside ModDrop V.';
+  installer.textContent = state.settingUp ? 'Downloading and verifying the official package…'
+    : state.executable || 'The official package downloads automatically when you preview your first archive.';
   installer.title = state.executable || '';
+  $('#moddrop-setup').hidden = Boolean(state.executable);
+  $('#moddrop-setup').disabled = busy;
   $('#moddrop-archive').textContent = state.archive?.filename || 'Choose a ZIP, RAR, 7Z, or OIV package.';
   $('#moddrop-choose-executable').disabled = busy;
   $('#moddrop-choose-archive').disabled = busy;
@@ -789,7 +795,7 @@ function renderModDrop(state, game, busy) {
   $('#moddrop-kind').disabled = busy;
 
   const canUseInstaller = Boolean(state.executable && game.game && !busy);
-  $('#moddrop-preview').disabled = !canUseInstaller || !state.archive;
+  $('#moddrop-preview').disabled = !game.game || busy || !state.archive;
   $('#moddrop-install').disabled = !canUseInstaller || !state.preview?.ready;
 
   const preview = $('#moddrop-plan');
@@ -799,7 +805,6 @@ function renderModDrop(state, game, busy) {
   placeholder.hidden = Boolean(state.preview?.text);
   if (state.operation === 'previewing') placeholder.textContent = 'ModDrop V is analyzing the archive…';
   else if (!game.game) placeholder.textContent = 'Choose a GTA V folder in Game setup to preview an install.';
-  else if (!state.executable) placeholder.textContent = 'Choose ModDrop V to enable install previews.';
   else if (!state.archive) placeholder.textContent = 'Choose an archive to preview the files and dependencies it will change.';
   else placeholder.textContent = 'Preview the package to check file changes before installing.';
 
@@ -901,7 +906,7 @@ $('#mod-sort').addEventListener('change', () => browse());
 $('#mod-edition').addEventListener('change', () => browse());
 $('#any-edition').addEventListener('click', () => {
   $('#mod-edition').value = 'all';
-  browse(page, true);
+  browse(1, true);
 });
 $('#reset-filters').addEventListener('click', () => {
   chooseCategory($('#mod-categories [data-category="all"]'));
@@ -911,6 +916,7 @@ $('#reset-filters').addEventListener('click', () => {
   $('#mod-search').focus();
 });
 $('#retry-catalog').addEventListener('click', () => browse(page));
+$('#continue-catalog').addEventListener('click', () => browse(page, true));
 $('#previous-page').addEventListener('click', () => browse(page - 1, true));
 $('#next-page').addEventListener('click', () => browse(page + 1, true));
 $('#mod-image').addEventListener('error', event => { event.target.hidden = true; });
@@ -986,6 +992,7 @@ $('#edition-select').addEventListener('change', event => run(() => desktop.selec
 $('#retry-install').addEventListener('click', () => run(() => desktop.retryInstall()));
 $('#undo-install').addEventListener('click', () => run(() => desktop.undo()).then(refreshLibrary));
 $('#moddrop-choose-executable').addEventListener('click', () => runModDrop(() => desktop.chooseModDropExecutable()));
+$('#moddrop-setup').addEventListener('click', () => runModDrop(() => desktop.setUpModDrop()));
 $('#moddrop-choose-archive').addEventListener('click', () => runModDrop(() => desktop.chooseModDropArchive()));
 $('#moddrop-kind').addEventListener('change', event => {
   const kind = event.target.value;
@@ -1000,6 +1007,34 @@ $('#support-link').addEventListener('click', () => run(() => desktop.openSupport
 $('#open-download-folder').addEventListener('click', () => run(() => desktop.openDownloads()));
 
 desktop.onSnapshot(render);
+function renderAppUpdate(update) {
+  $('#update-settings').hidden = !update.supported;
+  const messages = { checking: 'Checking GitHub…', current: 'You have the latest version.', available: 'Version ' + update.version + ' is available.' };
+  const labels = {
+    available: 'Update to ' + update.version,
+    downloading: 'Downloading update · ' + update.percent + '%',
+    ready: 'Install update',
+    failed: 'Retry update',
+    opening: 'Opening installer…'
+  };
+  const label = labels[update.state];
+  for (const selector of ['#app-update', '#apply-app-update']) {
+    const button = $(selector);
+    button.hidden = !label;
+    button.textContent = label || '';
+    button.disabled = ['downloading', 'opening'].includes(update.state);
+    button.title = update.message || '';
+  }
+  $('#check-app-update').disabled = ['checking', 'downloading', 'opening'].includes(update.state);
+  $('#app-update-status').textContent = update.message || messages[update.state] || '';
+}
+
+for (const selector of ['#app-update', '#apply-app-update']) {
+  $(selector).addEventListener('click', () => desktop.applyAppUpdate().catch(showError));
+}
+$('#check-app-update').addEventListener('click', () => desktop.checkAppUpdate().catch(showError));
+desktop.onAppUpdate(renderAppUpdate);
+desktop.getAppUpdate().then(renderAppUpdate).catch(showError);
 desktop.onDownloadProgress(renderDownload);
 desktop.onDownloadJobs(jobs => {
   downloads = jobs;

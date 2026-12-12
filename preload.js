@@ -2,6 +2,10 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('manager', Object.freeze({
   getSnapshot: () => ipcRenderer.invoke('app:get-snapshot'),
+  getAppUpdate: () => ipcRenderer.invoke('app:get-update'),
+  checkAppUpdate: () => ipcRenderer.invoke('app:check-update'),
+  applyAppUpdate: () => ipcRenderer.invoke('app:apply-update'),
+  onAppUpdate: callback => ipcRenderer.on('app:update', (_event, update) => callback(update)),
   listMods: options => ipcRenderer.invoke('app:list-mods', options),
   modDetails: pageUrl => ipcRenderer.invoke('app:mod-details', pageUrl),
   downloadRelease: (pageUrl, downloadPage) => ipcRenderer.invoke('app:download-release', pageUrl, downloadPage),
@@ -29,6 +33,7 @@ contextBridge.exposeInMainWorld('manager', Object.freeze({
   retryInstall: () => ipcRenderer.invoke('app:retry-install'),
   undo: () => ipcRenderer.invoke('app:undo'),
   chooseModDropExecutable: () => ipcRenderer.invoke('app:moddrop-choose-executable'),
+  setUpModDrop: () => ipcRenderer.invoke('app:moddrop-setup'),
   chooseModDropArchive: () => ipcRenderer.invoke('app:moddrop-choose-archive'),
   selectModDropKind: kind => ipcRenderer.invoke('app:moddrop-kind', kind),
   previewModDrop: () => ipcRenderer.invoke('app:moddrop-preview'),
